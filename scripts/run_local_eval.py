@@ -13,12 +13,15 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from docker_verifier import VerifierUnavailable, run_in_docker
+
 TASK_ROOT = Path(__file__).resolve().parent.parent / "tasks" / "etl-settlement-watchdog"
 
 
 def prepare_clean_app(dest: Path) -> Path:
+    # Never delete: refuse an existing destination instead of rmtree-ing it.
     if dest.exists():
-        shutil.rmtree(dest)
+        raise FileExistsError(f"Refusing to overwrite existing path: {dest}")
     shutil.copytree(TASK_ROOT / "environment", dest)
     env = os.environ.copy()
     env["WAREHOUSE_DB"] = str(dest / "warehouse.sqlite")
@@ -31,7 +34,9 @@ def prepare_clean_app(dest: Path) -> Path:
 
 
 def run_verifier(app_dir: Path) -> dict[str, Any]:
-    env = os.environ.copy()
+    """Run the verifier on the host. Only for trusted code (oracle/mutations or --trust-host)."""
+    env = {k: os.environ[k] for k in ("PATH", "LANG", "TMPDIR") if k in os.environ}
+    env["HOME"] = str(app_dir)
     env["APP_DIR"] = str(app_dir)
     env["WAREHOUSE_DB"] = str(app_dir / "warehouse.sqlite")
     env["WAREHOUSE_FAULT_STATE"] = str(app_dir / ".api_state.json")
@@ -133,6 +138,12 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=("oracle", "mutations", "prep-sandbox", "verify-sandbox"), required=True)
     parser.add_argument("--sandbox", default="")
+    parser.add_argument(
+        "--trust-host",
+        action="store_true",
+        help="verify-sandbox only: run the verifier directly on the host instead of an isolated container. "
+        "Use only for sandboxes whose code you have reviewed.",
+    )
     args = parser.parse_args()
 
     chmod_targets = [TASK_ROOT / "solution.sh", TASK_ROOT / "run-tests.sh"]
@@ -140,14 +151,35 @@ def main() -> int:
         t.chmod(0o755)
 
     if args.mode == "prep-sandbox":
-        dest = Path(args.sandbox).resolve()
-        prepare_clean_app(dest)
+        if args.sandbox:
+            dest = Path(args.sandbox).expanduser().resolve()
+        else:
+            dest = Path(tempfile.mkdtemp(prefix="tbench-sandbox-")) / "app"
+        try:
+            prepare_clean_app(dest)
+        except FileExistsError as e:
+            sys.stderr.write(f"{e}\nPass a new, non-existent --sandbox path (or omit it to use a fresh temp dir).\n")
+            return 2
         print(f"Prepared clean sandbox at {dest}")
         return 0
 
     if args.mode == "verify-sandbox":
-        dest = Path(args.sandbox).resolve()
-        res = run_verifier(dest)
+        if not args.sandbox:
+            sys.stderr.write("verify-sandbox requires --sandbox <path>\n")
+            return 2
+        raw = Path(args.sandbox).expanduser()
+        if raw.is_symlink():
+            sys.stderr.write(f"Sandbox path must not be a symlink: {raw}\n")
+            return 2
+        dest = raw.resolve()
+        if args.trust_host:
+            res = run_verifier(dest)
+        else:
+            try:
+                res = run_in_docker(dest, TASK_ROOT / "tests")
+            except (VerifierUnavailable, ValueError) as e:
+                sys.stderr.write(f"Isolated verification unavailable, refusing to run on host: {e}\n")
+                return 3
         sys.stdout.write(res["stdout"] + "\n" + res["stderr"])
         return 0 if res["passed"] else 1
 

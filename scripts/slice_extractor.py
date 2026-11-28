@@ -12,7 +12,8 @@ from typing import Any
 
 
 def mask_sensitive(text: str) -> str:
-    masked = re.sub(r"\bPROD-[A-Z0-9]{6,}\b", "PROD-XXXXXX", text)
+    masked = re.sub(r"(?<![A-Za-z0-9])B0[A-Z0-9]{8}(?![A-Za-z0-9])", "B0XXXXXXXX", text, flags=re.IGNORECASE)
+    masked = re.sub(r"\bPROD-[A-Z0-9]{6,}\b", "PROD-XXXXXX", masked)
     masked = re.sub(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", "10.0.0.X", masked)
     masked = re.sub(r"secret-key=[^\s&\"']+", "secret-key=***", masked)
     return masked
@@ -41,7 +42,7 @@ def summarize_record(line_no: int, rec: dict[str, Any]) -> dict[str, Any] | None
             "line": line_no,
             "role": "user",
             "timestamp": rec.get("timestamp"),
-            "text": mask_sensitive(joined[:300]),
+            "text": mask_sensitive(joined)[:300],
         }
     tools = [str(c.get("name")) for c in content if isinstance(c, dict) and c.get("type") == "tool_use"]
     texts = [str(c.get("text", "")).strip() for c in content if isinstance(c, dict) and c.get("type") == "text"]
@@ -53,7 +54,7 @@ def summarize_record(line_no: int, rec: dict[str, Any]) -> dict[str, Any] | None
         "timestamp": rec.get("timestamp"),
         "model": msg.get("model"),
         "tools": tools,
-        "text_preview": mask_sensitive(" ".join(t for t in texts if t)[:240]),
+        "text_preview": mask_sensitive(" ".join(t for t in texts if t))[:240],
     }
 
 

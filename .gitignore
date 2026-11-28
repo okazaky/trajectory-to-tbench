@@ -1,0 +1,29 @@
+# Byte-compiled / caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Raw local trajectories & local-only session dumps (never push to remote)
+data/raw_local/
+*.jsonl
+
+# Ephemeral runtime / SQLite / locks / secrets
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.db
+.api_state.json
+.collect.lock
+external_sync.log
+.env
+.env.*
+*.pem
+*.key
+*secret*
+*credential*
+
+# OS
+.DS_Store

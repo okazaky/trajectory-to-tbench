@@ -1,0 +1,38 @@
+instruction: |-
+  `/app` contains the Acme Retail Warehouse ETL (`hub.py`, `collect.py`, `api_client.py`, `db.py`, `rebuild_views.py`, `sync_external.py`, `config.py`, `scheduler.conf`, `run_daily.sh`) and the live SQLite database `/app/warehouse.sqlite`.
+
+  Over the past several weeks, intermittent cellular drops, credential expirations, and process timeouts caused silent missing dates, unsettled provisional metrics, and missed daily snapshots in `/app/warehouse.sqlite` — even though a recent daily run succeeded again.
+
+  Inspect the codebase, scheduler configuration, and `/app/warehouse.sqlite` to understand how each dataset is collected, settled, bounded upstream, and logged. Then implement `/app/heal.py` (and update `/app/hub.py` so future daily runs record `window_start` and `window_end` consistently) and run your watchdog to repair `/app/warehouse.sqlite` as of `config.current_now()`.
+
+  ### Required CLI Interface & Semantics (`/app/heal.py`)
+
+  1. `python3 /app/heal.py plan [--db PATH] [--now ISO_DATETIME] [--after-daily]`
+     Prints a single JSON object to stdout with these exact keys:
+     - `"quiet"` (`bool`): `true` when `now` falls in the pre-daily quiet window (`config.py` / `scheduler.conf`) and `--after-daily` is not set. When `"quiet"` is `true`, return empty work (`sales_dates: []`, `ads_days: 0`, `snapshots: []`, `gave_up: []`).
+     - `"sales_dates"` (`list[str]`): sorted `"YYYY-MM-DD"` dates (from the earliest recorded sales history through the latest date due given the daily schedule) that are either missing from `sales_daily` OR overdue for settlement refresh given the daily schedule (on a healthy warehouse where every scheduled daily run through yesterday succeeded, `08:30` before today's `10:40` daily run has zero overdue work; dates that already have a provisional row whose settlement refresh is not yet overdue do not need re-fetching).
+     - `"ads_days"` (`int`): `0` if all reachable ad dates (from the earliest recorded ad history clamped to upstream retention limits, through the latest date due given the daily schedule) have been collected and have no overdue settlement refresh relative to the daily schedule; otherwise the integer `days` lookback (`[today - days, today - 1]`) to pass to `collect.collect_ads`, clamped within all upstream API retention limits and without false-positiving on legitimate zero-row days.
+     - `"snapshots"` (`list[str]`): snapshot dataset names (`inventory`, `catalog_ranks`, `returns`, `settlements`, `amc`) due today in execution order — non-backfillable point-in-time datasets first, heavy multi-touch attribution last.
+     - `"gave_up"` (`list[str]`): sorted dataset keys (`"inventory"`, `"catalog_ranks"`, `"returns"`, `"settlements"`, `"amc"`, `"ads"`, or `"sales_traffic:YYYY-MM-DD"`) that accumulated `>= config.WATCHDOG_MAX_ATTEMPTS_PER_DAY` failed or timed-out (`status IN ('error', 'started')`) rows in `collection_runs` today (`started_at` on today's date) with `id` greater than the dataset's latest `"ok"` row, and are therefore excluded from active work today.
+
+  2. `python3 /app/heal.py run [--db PATH] [--now ISO_DATETIME] [--after-daily]`
+     - Acquires a non-blocking exclusive lock on `config.LOCK_PATH` (`fcntl.flock`); if locked or `"quiet"` is `true`, exits `0` immediately without making upstream API calls.
+     - Executes planned repairs against `--db` (default `config.DB_PATH`). Each dataset step logs one `collection_runs` entry (`started` -> `ok` / `error`, recording `window_start` and `window_end` for date-windowed datasets, using dataset name `"sales_traffic:YYYY-MM-DD"` for per-date sales repairs). Within a single logged step, retry `TransientNetworkError` up to 3 total tries before marking that step `'error'`; do not retry permanent `4xx` / endpoint errors.
+     - Rebuilds local materialized KPI views (`rebuild_views.py`) when repairs execute, while strictly honoring the external partner sync policy in `run_daily.sh` / `sync_external.py`.
+     - Exits `0` only if all due datasets succeeded (or run was deferred by quiet window / lock); exits `1` if any planned step failed or `"gave_up"` is non-empty.
+
+  Finally, execute `python3 /app/heal.py run` on `/app/warehouse.sqlite` so all recoverable production gaps are repaired.
+author_name: anonymous
+author_email: ""
+difficulty: hard
+category: data-engineering
+tags:
+  - python
+  - sqlite
+  - etl
+  - reliability
+  - data-quality
+parser_name: pytest
+max_agent_timeout_sec: 1200.0
+max_test_timeout_sec: 120.0
+run_tests_in_same_shell: false

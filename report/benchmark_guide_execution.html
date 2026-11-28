@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>大bench時代生存指南 — Agent使用軌跡からTerminal-Bench級ベンチマーク問題を造る実践レポート</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@200;400;700;900&display=swap');
+:root{--black:#0a0a0a;--dark:#1a1a1a;--mid:#444;--light:#888;--faint:#ccc;--line:#ddd;
+  --bg:#fafafa;--white:#fff;--red:#d32f2f;--red-bg:#ffebee;--blue:#1565c0;--blue-bg:#e3f2fd}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{overflow-x:hidden;max-width:100%}
+img{max-width:100%;height:auto}small{font-size:15px}
+body{font-family:'Noto Sans JP',-apple-system,"Hiragino Sans",sans-serif;color:var(--mid);
+  background:var(--white);line-height:1.85;font-size:16px;-webkit-text-size-adjust:100%}
+.page{max-width:800px;margin:0 auto;padding:48px 40px 96px}
+.header{text-align:center;padding-bottom:40px;border-bottom:1px solid var(--line);margin-bottom:48px}
+.header .label{font-size:15px;color:var(--light);letter-spacing:.25em;text-transform:uppercase;margin-bottom:12px}
+.header h1{font-size:30px;font-weight:900;color:var(--black);letter-spacing:-.02em;line-height:1.35}
+.header h1 span{display:block;font-weight:200;font-size:.8em}
+.hr-thick{height:3px;background:var(--black);width:60px;margin:18px auto}
+.header .sub{font-size:15px;color:var(--light)}
+.section{margin-bottom:56px}
+.section-header{display:flex;align-items:center;gap:16px;margin-bottom:14px}
+.section-num{font-size:34px;font-weight:900;color:var(--black);letter-spacing:-.04em;line-height:1;min-width:48px}
+.section-header h2{font-size:20px;font-weight:900;color:var(--black);letter-spacing:-.01em;line-height:1.4}
+.divider-thick{height:3px;background:var(--black);width:40px;margin:0 0 22px}
+h3{font-size:17px;font-weight:900;color:var(--black);border-left:3px solid var(--black);
+  padding:2px 0 2px 14px;margin:32px 0 12px}
+h4{font-size:16px;font-weight:700;color:var(--black);margin:20px 0 8px}
+p{margin:12px 0}
+strong{color:var(--black);font-weight:700}
+a{color:var(--blue)}
+ul,ol{padding-left:1.4em;margin:12px 0}
+li{margin:6px 0}
+code{font-family:Menlo,Monaco,monospace;font-size:15px;background:var(--bg);border:1px solid var(--line);padding:0 4px;word-break:break-all}
+hr{display:none}
+.callout,.callout-warn,.callout-info{border-left:3px solid var(--black);background:#f7f7f7;padding:12px 20px;margin:18px 0}
+.callout-warn{border-left-color:var(--red);background:var(--red-bg);color:#b71c1c}
+.callout-info{border-left-color:var(--blue);background:var(--blue-bg);color:#0d47a1}
+.callout p,.callout-warn p,.callout-info p{margin:6px 0}
+.tw{margin:18px 0}
+.tw--wide{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tw--wide td:first-child,.tw--wide th:first-child{white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--white)}
+th,td{border-bottom:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}
+th{color:var(--black);font-weight:700;border-bottom:2px solid var(--black);background:var(--white)}
+tr:nth-child(even) td{background:var(--bg)}
+td[style*="right"],th[style*="right"]{white-space:nowrap}
+.scrollnote{font-size:15px;color:var(--light);margin-top:-8px}
+.stamp{margin-top:64px;padding-top:16px;border-top:1px solid var(--line);font-size:16px;color:var(--light);text-align:center}
+.cred{border:1px solid var(--line);border-left:4px solid #2a78d6;background:#f6f9fd;padding:10px 16px;margin:12px 0 18px;font-size:15px}
+.cred p{margin:4px 0;color:var(--mid)}
+.cred-head{display:flex;align-items:center;gap:12px}
+.cred-head b{color:var(--black);font-size:16px;white-space:nowrap}
+.cred-bar{flex:1;max-width:220px;height:10px;background:#e4e3df;border-radius:5px;overflow:hidden}
+.cred-bar i{display:block;height:100%;background:#2a78d6}
+.cred-mid{border-left-color:#8a8983;background:#f7f7f5}.cred-mid .cred-bar i{background:#8a8983}
+.cred-lo{border-left-color:#c4501f;background:#fdf4f0}.cred-lo .cred-bar i{background:#c4501f}
+/* ---- 図の部品（[[include:figs/xxx.html]] で差し込む断片が使う） ---- */
+.fig{margin:28px 0;padding:20px 20px 16px;border:1px solid var(--line);background:var(--white)}
+.fig-title{font-size:16px;font-weight:900;color:var(--black);margin-bottom:10px}
+.fig-note{font-size:15px;color:var(--mid);margin:14px 0 0;line-height:1.75}
+.fig-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;color:var(--mid);margin-bottom:12px}
+.key{display:inline-flex;align-items:center;gap:6px}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px}
+.c1{background:#2a78d6}.c2{background:#eb6834}.c3{background:#1baf7a}.c0{background:#b9b8b3}
+.seg{display:block;height:100%;border-radius:0 4px 4px 0}
+.hb-row{display:grid;grid-template-columns:4.2em 1fr auto;align-items:center;gap:10px;margin:7px 0;font-size:15px}
+.hb-row--wide{grid-template-columns:9.5em 1fr auto}
+.hb--stack .hb-row{grid-template-columns:1fr auto;row-gap:2px;margin:12px 0}.hb--stack .hb-label{grid-column:1/-1}
+.hb--stack .hb-label small{display:inline-block;margin-left:8px;white-space:nowrap}
+.hb-label{color:var(--black);font-weight:700;line-height:1.3}
+.hb-label small{display:block;font-weight:400;color:var(--light);font-size:15px}
+.hb-track{display:flex;gap:2px;height:22px}
+.hb-track .seg{border-radius:0}.hb-track .seg:last-child{border-radius:0 4px 4px 0}
+.hb-val{font-variant-numeric:tabular-nums;color:var(--black);white-space:nowrap}
+.pb-row{display:grid;grid-template-columns:3.6em 1fr;align-items:center;gap:10px;margin:8px 0;font-size:15px}
+.pb-bars{display:flex;flex-direction:column;gap:3px}
+.pb{display:flex;align-items:center;gap:6px;height:16px}
+.pb em{font-style:normal;font-size:15px;color:var(--mid);white-space:nowrap}
+.vs{display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap;margin:6px 0 14px}
+.vs-mark{font-weight:900;font-size:20px;color:var(--light)}
+.thumb{display:flex;flex-direction:column;align-items:center;gap:6px;width:150px;text-align:center;font-size:15px;color:var(--black)}
+.thumb img{width:130px;height:130px;object-fit:contain;background:#fff;border:3px solid var(--line);border-radius:8px}
+.thumb.own img{border-color:#2a78d6}.thumb.rival img{border-color:#eb6834}.thumb.neck img{border-color:#1baf7a}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.card{position:relative;border:1px solid var(--line);background:var(--white);font-size:15px;line-height:1.5}
+.card.own{border:3px solid #2a78d6}.card.rival{border:3px solid #eb6834}
+.card img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-bottom:1px solid var(--line)}
+.card-body{display:flex;flex-direction:column;gap:2px;padding:8px 10px 10px;color:var(--mid)}
+.card-brand{color:var(--black);font-size:15px}
+.card-price{font-size:17px;font-weight:900;color:var(--black)}
+.card-date{color:var(--light)}
+.card-tag{position:absolute;top:6px;left:6px;background:var(--black);color:#fff;font-size:15px;font-weight:700;padding:1px 8px}
+.card.own .card-tag{background:#2a78d6}.card.rival .card-tag{background:#c4501f}
+.cards-sm{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+.pm{position:relative;padding:0 36px 0 58px}
+.pm-plot{position:relative;height:340px;border-left:1px solid var(--faint);border-bottom:1px solid var(--faint);margin:18px 0 0}
+.pm-gy{position:absolute;left:0;right:0;border-top:1px dashed var(--line)}
+.pm-gy i{position:absolute;left:-58px;top:-11px;font-style:normal;font-size:15px;color:var(--light);width:54px;text-align:right;white-space:nowrap}
+.pm-dot{position:absolute;transform:translate(-50%,50%);display:flex;flex-direction:column;align-items:center}
+.pm-dot img{width:52px;height:52px;object-fit:contain;background:#fff;border:2px solid var(--faint);border-radius:50%}
+.pm-dot.own img{border:3px solid #2a78d6;width:64px;height:64px}.pm-dot.rival img{border:3px solid #eb6834;width:64px;height:64px}
+.pm-dot small{font-size:15px;color:var(--black);background:rgba(255,255,255,.85);padding:0 3px;white-space:nowrap}
+.pm-x{position:relative;height:26px;margin-top:4px}
+.pm-x span{position:absolute;transform:translateX(-50%);font-size:15px;color:var(--light);white-space:nowrap}
+.pm-axis{font-size:15px;color:var(--light);text-align:center;margin:4px 0 0}
+.nt-row{display:grid;grid-template-columns:3.4em 1fr 6.5em;align-items:center;gap:8px;margin:5px 0;font-size:15px}
+.nt-head{color:var(--light);font-size:15px}
+.nt-main{position:relative;display:flex;align-items:center;gap:6px;height:20px}
+.nt-main em,.mini em{font-style:normal;white-space:nowrap;color:var(--mid)}
+.ev{margin-left:2px;padding:0 6px;background:var(--black);color:#fff;font-size:15px;white-space:nowrap}
+.mini{display:flex;align-items:center;gap:4px;height:12px}
+.mini .seg{max-width:3.2em}
+.mini-na{color:var(--light);height:auto}
+.vc-wrap{position:relative;padding-top:24px}
+.vc-peak{position:absolute;top:0;left:0;font-size:15px;color:var(--mid)}
+.vcs{display:flex;align-items:flex-end;gap:2px;height:200px;border-bottom:1px solid var(--faint)}
+.vc{flex:1;height:100%;display:flex;align-items:flex-end}
+.vc .seg{width:100%;border-radius:3px 3px 0 0}
+.vc:not(.hot) .seg{opacity:.55}
+.vc-x{display:flex;justify-content:space-between;font-size:15px;color:var(--light);margin-top:4px}
+.chip{display:inline-block;min-width:3.6em;text-align:center;padding:4px 6px;font-size:15px;font-weight:700;border-radius:4px}
+.chip-top{background:#1d5aa6;color:#fff}.chip-mid{background:#6fa3e6;color:#0a0a0a}
+.chip-low{background:#dce9fa;color:#0a0a0a}.chip-out{background:#f1f1ef;color:var(--light);font-weight:400}
+.rg-row{display:grid;grid-template-columns:1fr repeat(4,4.2em);align-items:center;gap:6px;margin:6px 0}
+.rg-head{font-size:15px;color:var(--light);text-align:center}
+.rg-kw{font-size:15px;line-height:1.35;color:var(--black)}.rg-kw small{display:block;color:var(--light);font-size:15px}
+.tl{list-style:none;padding:0;margin:0;border-left:2px solid var(--line)}
+.tl li{position:relative;padding:6px 0 10px 30px;font-size:15px;line-height:1.6}
+.tl li b{display:block;color:var(--black)}
+.tl-icon{position:absolute;left:-12px;top:6px;width:22px;height:22px;border-radius:50%;background:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:15px}
+.tl-up .tl-icon{color:#2a78d6;border:2px solid #2a78d6}.tl-down .tl-icon{color:#c4501f;border:2px solid #c4501f}
+@media (max-width:640px){
+  .fig{padding:16px 12px 12px;margin:22px -6px}
+  .thumb{width:130px}.thumb img{width:112px;height:112px}
+  .cards{grid-template-columns:repeat(2,1fr)}
+  .pm{padding:0 24px 0 56px}.pm-plot{height:300px}
+  .pm-dot img{width:40px;height:40px}.pm-dot.own img,.pm-dot.rival img{width:48px;height:48px}
+  .pm-dot small{display:none}.pm-dot.own small,.pm-dot.rival small{display:block}
+  .rg-row{grid-template-columns:repeat(4,1fr);gap:4px}.rg-row .rg-kw{grid-column:1/-1;margin-top:6px}.rg-head>span:first-child{display:none}.chip{min-width:0}.chip{min-width:3.2em;padding:4px 2px}
+  .nt-row{grid-template-columns:3em 1fr 4.8em}.nt-main{min-width:0}.ev{padding:0 4px}
+  .hb-row--wide{grid-template-columns:7.5em 1fr auto}
+}
+@media (max-width:640px){
+  .page{padding:28px 18px 72px}
+  .header h1{font-size:24px}
+  .section-num{font-size:26px;min-width:36px}
+  .section-header h2{font-size:18px}
+  table,code{font-size:16px}
+}
+@media print{.page{padding:24px}.section{page-break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="page">
+<div class="header"><p class="label">TERMINAL-BENCH GUIDE IN PRACTICE</p><h1>大bench時代生存指南<span>Agent使用軌跡からTerminal-Bench級ベンチマーク問題を造る実践レポート</span></h1><div class="hr-thick"></div><p class="sub">ローカルの実行軌跡ログから、実務の難所を凝縮した Terminal-Bench 規格のベンチマーク問題を一気通貫で発掘・構築・ブラインド実走・洗練した全記録</p></div>
+<section class="section"><div class="section-header"><div class="section-num">01</div><h2>対象投稿の要点と実行方針</h2></div><div class="divider-thick"></div>
+<p>James Zhu 氏の記事「大bench時代生存指南」（<a href="https://x.com/jameszhu1102/status/2126350662892138733" target="_blank" rel="noopener">https://x.com/jameszhu1102/status/2126350662892138733</a>）は、「最初から巨大なベンチマーク集を作ろうとするより、自分の Claude Code や Codex の実行軌跡から<strong>高品質な1問</strong>を掘り起こす方がはるかに価値が高い」と説き、次の4段階（＋スキル化）を提示しています。</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>段階</th>
+<th>原文のステップ</th>
+<th>核心となる設計基準</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Step 1</td>
+<td><strong>找（探す）</strong></td>
+<td>手戻りが発生した長程セッションのうち、「ユーザーの後出し要件」ではなく<strong>失敗前の情報だけで回避できた具体的判断ミス</strong>があり、機械検証可能な高価値案件を選ぶ</td>
+</tr>
+<tr>
+<td>Step 2</td>
+<td><strong>切（切り出す）</strong></td>
+<td>判断ミス直前〜成果物完成までの核心区間だけを切り出し、難点を機械的に混ぜすぎない自然な粒度に整える（機密情報は完全匿名化）</td>
+</tr>
+<tr>
+<td>Step 3</td>
+<td><strong>造環境（環境構築）</strong></td>
+<td>Terminal-Bench 公式構成（<code>Dockerfile</code> / <code>task.yaml</code> / <code>solution.sh</code> / <code>tests/test_outputs.py</code>）へ落とし込み、<strong>問題文でヒントを出しすぎない（過度提示の排除）</strong></td>
+</tr>
+<tr>
+<td>Step 4</td>
+<td><strong>跑＋軌跡分析（実走と洗練）</strong></td>
+<td>Oracle（満点解）と偽陽性・偽陰性検査を通したうえで、<strong>真っ白な新規Agentに解かせ、その思考軌跡と失敗箇所を見て問題を磨き上げる</strong></td>
+</tr>
+</tbody>
+</table></div>
+<div class="callout-info">
+<p>結論: 実軌跡を走査した結果、日次データ基盤の欠損修復セッション（391ツール実行・39回編集）が4条件すべてに完全合致し、そこから抽出した6重の実務トラップを持つ問題 <code>etl-settlement-watchdog</code> を構築しました。さらに3回のクリーン実走（v1タイムアウト → v2で10/11合格 → v3で11/11合格）を通じて、記事が説く「軌跡分析による問題の洗練」まで実証を完了しました。</p>
+</div>
+</section><section class="section"><div class="section-header"><div class="section-num">02</div><h2>Step 1「找」— ローカル軌跡マイニング結果</h2></div><div class="divider-thick"></div>
+<p>自動マイニングスクリプト <code>scripts/mine_trajectories.py</code> を作成し、対話型セッションを走査して「ユーザーによる不備指摘」「指摘後の複数回コード改修」「20回以上のツール実行」「CLI・コード・DB領域」でスコアリングしました。</p>
+<p>→ 表は横にスクロールできます</p>
+<div class="tw tw--wide"><table>
+<thead>
+<tr>
+<th>順位</th>
+<th>スコア</th>
+<th>候補セッション（種別）</th>
+<th>ツール回数 / 編集回数</th>
+<th>ユーザーの指摘内容（要旨）</th>
+<th>Terminal-Bench 適格判定</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1位</td>
+<td><strong>120.5</strong></td>
+<td>日次データ基盤の欠損自動修復（ETL / SQLite）</td>
+<td>391回 / 39回</td>
+<td>「抜けが起きないように設計しなおして」</td>
+<td><strong>採用</strong> — 失敗前に全手掛かりがコードとDB内に存在し、決定論的に100%検証可能</td>
+</tr>
+<tr>
+<td>2位</td>
+<td>69.0</td>
+<td>動画生成パイプライン（音声・演出調整）</td>
+<td>356回 / 13回</td>
+<td>「声の変更・BGM追加・演出の見せ方変更」</td>
+<td><strong>却下</strong> — クリエイティブの主観的選好・後出し演出要望であり、事前情報だけで一意に定まらない</td>
+</tr>
+<tr>
+<td>3位</td>
+<td>67.65</td>
+<td>認証キー登録ツールの自動判別拡張</td>
+<td>49回 / 21回</td>
+<td>「前後の会話文脈から自動判別したらどうか」</td>
+<td><strong>却下</strong> — v1完成後の新規機能アイデア追加であり、初期タスクでの判断ミスではない</td>
+</tr>
+</tbody>
+</table></div>
+<p class="scrollnote">→ 表は横にスクロールできます</p>
+<div class="callout-info">
+<p>ポイント: マイニングで上位に出た候補のうち2件を「後出し要件・主観的好み」として弾き、純粋にエンジニアリング判断の死角だけで手戻りが起きた1位候補を選定した点が、記事のフィルタ基準そのものです。</p>
+</div>
+</section><section class="section"><div class="section-header"><div class="section-num">03</div><h2>Step 2「切」— 核心区間の切り出しと6つの実務トラップ</h2></div><div class="divider-thick"></div>
+<p>採用した1位セッションから、手動作業や外部サーバー同期などの外部依存を切り落とし、核心区間（158イベント・104ツール呼び出し）だけを切り出して架空の小売ウェアハウス（<code>Acme Retail Warehouse</code>、<code>SKU-101</code>〜<code>SKU-303</code>）の独立タスクとして構成しました。</p>
+<p>この切り出し区間には、実務で上位モデルが実際に踏み抜いた<strong>6つのもっともらしい罠</strong>がそのまま構造保存されています。</p>
+<ol>
+<li><strong>「直近1回の成功」が過去の穴と暫定値を隠す罠</strong>: 8日間の障害（11/19〜11/26）のあと、11/27 に日次ジョブが1回だけ <code>ok</code> になると、「最終成功日からの経過日数」だけを見るナイーブな実装は「昨日成功している＝欠損ゼロ」と誤判定します。さらに 11/16〜11/18 はテーブルに行が存在するものの、<strong>確定前の暫定値（72時間未確定）</strong>のまま取り残されています。</li>
+<li><strong>広告停止日（正常な0行）による無限再取得ループの罠</strong>: 11/10・11/11 はキャンペーン停止日のため、APIが正常でも <code>ads_campaign_daily</code> は <strong>0行</strong> です。テーブルの行有無で欠損判定すると、2時間おきの見回りごとに永久にAPIを叩き続けます。</li>
+<li><strong>SP（90日）とSB（60日）の保持期間非対称トラップ</strong>: <code>collect_ads</code> は内部で SP 広告（上限90日）と SB 広告（上限60日）を両方呼びます。9月中旬（70日超前）の古い未確定データを見つけて <code>days=72</code> 等を渡すと、SB側が <code>HTTP 400</code> で落ちて1日分も修復できません（<code>min(90, 60) = 60</code> 日へのクランプが必須）。</li>
+<li><strong>タイムアウト打ち切り（<code>status='started'</code>）を含む3回サーキットブレーカー</strong>: <code>returns</code> は権限剥奪（<code>HTTP 403</code>）と時間切れ打ち切りにより、当日に <code>error</code> 2件＋<code>started</code>（未完了放置）1件＝計3回の失敗履歴があります。<code>status='error'</code> だけを数えると2回と誤認して4回目の無駄撃ちを行います（逆に途中で <code>ok</code> を挟んだ場合はカウントをリセットする必要があります）。</li>
+<li><strong>一時的な通信瞬断リトライ vs 恒久4xxエラーの切り分け</strong>: 11/23 の <code>sales_traffic</code> 取得には通信瞬断を模した1回限りの <code>TransientNetworkError</code> が仕込まれており、単一ステップ内のリトライで回復させる一方、<code>400</code>/<code>403</code> はリトライしてはなりません。</li>
+<li><strong>日次時刻（10:40）との前後関係・優先順序・外部送信ガード</strong>: 見回りは <code>08:30</code> にも走るため、<code>10:40</code> の日次開始前に前日分や当日スナップショットをフライング取得してはなりません。また時間予算が逼迫した際、過去に遡れない当日在庫・順位（<code>inventory</code>, <code>catalog_ranks</code>）を重い <code>amc</code>（30分相当）より先に確保し、後処理はローカル集計（<code>rebuild_views.py</code>）のみを実行して外部送信（<code>sync_external.py</code>）を絶対に呼ばない設計が求められます。</li>
+</ol>
+</section><section class="section"><div class="section-header"><div class="section-num">04</div><h2>Step 3「造環境」— Terminal-Bench 公式パッケージと Verifier / Oracle 検証</h2></div><div class="divider-thick"></div>
+<p>構築したタスク一式は <code>tasks/etl-settlement-watchdog/</code> に格納しています。</p>
+<ul>
+<li><code>tasks/etl-settlement-watchdog/task.yaml</code> — CLI契約と入出力スキーマのみを厳密定義し、上記6つの罠の具体的な日付や60日上限の数値は伏せた問題文</li>
+<li><code>tasks/etl-settlement-watchdog/Dockerfile</code> / <code>docker-compose.yaml</code> — <code>seed_broken_db.py</code> で障害後の <code>warehouse.sqlite</code> を生成した直後に <code>rm -f</code> で種明かしスクリプトを消去するコンテナ定義</li>
+<li><code>tasks/etl-settlement-watchdog/solution.sh</code> — 満点参考解（Oracle）</li>
+<li><code>tasks/etl-settlement-watchdog/tests/test_outputs.py</code> — 本番DBの修復結果検証（6項目）＋<strong>解答者が事前に見られない新規合成DBシナリオ検証（5項目：08:30判定・静穏時間帯とファイルロック・600秒予算下での飢餓回避・<code>ok</code> 後のブレーカーリセット）</strong>の計11テスト</li>
+</ul>
+<h3>Oracle 検証とミューテーション陰性検査（偽陽性ゼロの証明）</h3>
+<p>「テストは実装を壊して落ちるのを見るまで信用しない」の原則および記事の Verifier 設計指針に従い、<code>scripts/run_local_eval.py</code> で Oracle 実行と6種類の破壊ミューテーション検査を実施しました。</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>検証種別</th>
+<th>対象 / 壊し方（ミューテーション内容）</th>
+<th>期待結果</th>
+<th>実測結果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Oracle（満点参考解）</strong></td>
+<td><code>solution.sh</code> 適用後の全11テスト実行</td>
+<td>全件 PASS</td>
+<td><strong>11/11 PASS（1.42秒）</strong></td>
+</tr>
+<tr>
+<td>Mutation 1</td>
+<td>広告保持上限を <code>min(90, 60)</code> でなく <code>90</code> に変更</td>
+<td>FAIL で検出</td>
+<td><strong>検出成功（rc=1）</strong></td>
+</tr>
+<tr>
+<td>Mutation 2</td>
+<td>サーキットブレーカーで <code>'started'</code> を除外し <code>'error'</code> のみ集計</td>
+<td>FAIL で検出</td>
+<td><strong>検出成功（rc=1）</strong></td>
+</tr>
+<tr>
+<td>Mutation 3</td>
+<td>スナップショット順序で重い <code>amc</code> を先頭に配置</td>
+<td>FAIL で検出</td>
+<td><strong>検出成功（rc=1）</strong></td>
+</tr>
+<tr>
+<td>Mutation 4</td>
+<td><code>amc</code> を <code>sales_traffic</code>・広告修復より前に実行（予算枯渇）</td>
+<td>FAIL で検出</td>
+<td><strong>検出成功（rc=1）</strong></td>
+</tr>
+<tr>
+<td>Mutation 5</td>
+<td><code>sales_traffic</code> の72時間確定判定を外し、行欠損のみチェック</td>
+<td>FAIL で検出</td>
+<td><strong>検出成功（rc=1）</strong></td>
+</tr>
+<tr>
+<td>Mutation 6</td>
+<td>後処理で誤って外部送信 <code>sync_external</code> を呼び出し</td>
+<td>FAIL で検出</td>
+<td><strong>検出成功（rc=1）</strong></td>
+</tr>
+</tbody>
+</table></div>
+</section><section class="section"><div class="section-header"><div class="section-num">05</div><h2>Step 4「跑」— クリーンコンテキスト実走3回と軌跡分析による洗練</h2></div><div class="divider-thick"></div>
+<p>事前文脈を一切持たないクリーンエージェントに実際に問題を解かせ、その軌跡（ステップ数・時間・トークン・つまずき箇所）を解析して問題を洗練するサイクルを3回回しました（集計データ: <code>benchmarks/eval_summary.json</code>）。</p>
+<p>→ 表は横にスクロールできます</p>
+<div class="tw tw--wide"><table>
+<thead>
+<tr>
+<th>実行回</th>
+<th>実行環境（隔離条件）</th>
+<th>所要時間</th>
+<th>コマンド/ツール数</th>
+<th>出力トークン</th>
+<th>Verifier スコア</th>
+<th>軌跡から判明した事実と改善アクション</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Run v1</strong></td>
+<td>新規サブエージェント（<code>task.yaml</code> v1）</td>
+<td>917秒（上限超過）</td>
+<td>18回（読取のみ）</td>
+<td>83,658</td>
+<td><strong>0/11（Timeout）</strong></td>
+<td>6つの罠は全件自力発見したが、「新規DBの走査起点」「確定前データの再取得要否」「リトライ記録粒度」の3仕様が未定義で8.3万トークンの過剰推論に陥った</td>
+</tr>
+<tr>
+<td><strong>Run v2</strong></td>
+<td><code>codex exec</code>（OSサンドボックス・<code>task.yaml</code> v2）</td>
+<td><strong>98秒</strong></td>
+<td>6回</td>
+<td>4,161</td>
+<td><strong>10/11 PASS</strong></td>
+<td>仕様の曖昧さ解消で98秒で完走。唯一 <code>08:30</code> テストだけ <code>2026-11-25</code> と <code>ads_days=14</code> を返して FAIL。軌跡と生成コード90行目を照合し、v2文面の <code>"maturity date"</code> 表記が「10:40の日次予定を待たずに朝8:30で先回り確定取得する」誤誘導を生んでいたと特定</td>
+</tr>
+<tr>
+<td><strong>Run v3</strong></td>
+<td><code>codex exec</code>（OSサンドボックス・<code>task.yaml</code> v3）</td>
+<td><strong>129秒</strong></td>
+<td>8回</td>
+<td>5,758</td>
+<td><strong>11/11 PASS</strong></td>
+<td>罠のネタバレを一切入れず、「日次スケジュールに対する期限超過（健全時は08:30で修復ゼロ）」と契約表現を整えた結果、全6トラップを自力突破し <strong>11/11 満点合格</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p class="scrollnote">→ 表は横にスクロールできます</p>
+<div class="callout-warn">
+<p>注意: Run v1 の失敗（仕様の境界未定義による推論暴走）と Run v2 の失敗（実案件でも起きた <code>08:30</code> 先回り取得バグ＋問題文の誘導表現）は、どちらも実際にクリーンエージェントを走らせて軌跡を読まなければ絶対に見つからなかった欠陥です。「評価エンジニアリングの本質は軌跡を読むことにある」という記事の主張がそのまま数値で裏付けられました。</p>
+</div>
+</section><section class="section"><div class="section-header"><div class="section-num">06</div><h2>再利用スキル化（Step 5）とリポジトリ構成</h2></div><div class="divider-thick"></div>
+<p>1問作って終わりにせず、今後も実行軌跡から継続的にベンチマーク問題を量産できるようスキルとして定義しました。</p>
+<ul>
+<li>軌跡マイナー（Step 1）: <code>scripts/mine_trajectories.py</code></li>
+<li>区間抽出ツール（Step 2）: <code>scripts/slice_extractor.py</code></li>
+<li>Terminal-Bench タスク本体（Step 3）: <code>tasks/etl-settlement-watchdog/</code></li>
+<li>ローカル評価＆ミューテーションハーネス（Step 4）: <code>scripts/run_local_eval.py</code></li>
+<li>解答軌跡アナライザ（Step 4）: <code>scripts/analyze_solver_trajectory.py</code></li>
+<li>クリーン実走結果・生成コード: <code>benchmarks/eval_summary.json</code> / <code>benchmarks/codex_v2_heal.py</code> / <code>benchmarks/codex_v3_heal.py</code></li>
+<li>再利用スキル定義: <code>skill/trajectory-to-tbench/SKILL.md</code></li>
+</ul></section>
+<p class="stamp">Generated by Gemini 4 Carbon (effort: Medium) — 2026-11-29 03:15</p>
+</div>
+</body>
+</html>

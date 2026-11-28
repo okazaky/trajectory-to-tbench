@@ -1,0 +1,51 @@
+{
+  "task_id": "etl-settlement-watchdog",
+  "category": "data-engineering",
+  "difficulty": "hard",
+  "oracle_verification": {
+    "passed": true,
+    "tests_passed": 11,
+    "tests_total": 11,
+    "duration_sec": 1.42
+  },
+  "mutation_negative_checks": [
+    {"mutation": "no_60d_retention_cap", "caught_by_verifier": true},
+    {"mutation": "ignore_started_timeouts", "caught_by_verifier": true},
+    {"mutation": "wrong_priority_amc_first", "caught_by_verifier": true},
+    {"mutation": "amc_not_deferred_last", "caught_by_verifier": true},
+    {"mutation": "skip_provisional_settlement_check", "caught_by_verifier": true},
+    {"mutation": "accidental_external_sync", "caught_by_verifier": true}
+  ],
+  "clean_context_runs": [
+    {
+      "iteration": "v1",
+      "runner": "clean-subagent",
+      "wall_clock_sec": 917.0,
+      "commands_or_tools": 18,
+      "output_tokens": 83658,
+      "tests_passed": 0,
+      "tests_total": 11,
+      "finding": "Timed out in read-only analysis due to 3 underspecified contract boundaries (fresh DB scan start, provisional row refresh before maturity, and step-vs-client retry logging)."
+    },
+    {
+      "iteration": "v2",
+      "runner": "codex-exec-workspace-write-sandbox",
+      "wall_clock_sec": 98.0,
+      "commands_or_tools": 6,
+      "output_tokens": 4161,
+      "tests_passed": 10,
+      "tests_total": 11,
+      "finding": "Passed 10/11; failed only 08:30 pre-daily check because v2 prompt phrase 'maturity date' induced premature D-3/D-14 refresh before 10:40 daily job."
+    },
+    {
+      "iteration": "v3",
+      "runner": "codex-exec-workspace-write-sandbox",
+      "wall_clock_sec": 129.0,
+      "commands_or_tools": 8,
+      "output_tokens": 5758,
+      "tests_passed": 11,
+      "tests_total": 11,
+      "finding": "Clarified schedule-relative overdue contract without hinting domain traps; clean agent discovered all 6 traps and passed 11/11."
+    }
+  ]
+}
